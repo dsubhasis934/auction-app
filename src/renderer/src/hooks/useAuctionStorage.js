@@ -12,10 +12,8 @@ import {
 } from '../utils/storage'
 
 export function useAuctionStorage() {
-  const [players, setPlayers] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.PLAYERS, SAMPLE_PLAYERS)
-  )
-  const [teams, setTeams] = useState(() => loadFromStorage(STORAGE_KEYS.TEAMS, SAMPLE_TEAMS))
+  const [players, setPlayers] = useState(() => loadFromStorage(STORAGE_KEYS.PLAYERS, []))
+  const [teams, setTeams] = useState(() => loadFromStorage(STORAGE_KEYS.TEAMS, []))
   const [activePlayerId, setActivePlayerId] = useState(() =>
     loadFromStorage(STORAGE_KEYS.ACTIVE_PLAYER_ID, null)
   )
@@ -308,26 +306,16 @@ export function useAuctionStorage() {
     const winnerName = winner.name
     const captainName = winner.captain
 
-    // Auto pick next player or clear
-    const remaining = players.filter(
-      (p) => p.id !== activePlayer.id && (p.status === 'upcoming' || p.status === 'unsold')
-    )
-    if (remaining.length > 0) {
-      const nextOne = remaining[0]
-      setActivePlayerId(nextOne.id)
-      setCurrentBid(Number(nextOne.basePrice || 0))
-      setLeadingTeamId(null)
-    } else {
-      setActivePlayerId(null)
-      setCurrentBid(0)
-      setLeadingTeamId(null)
-    }
+    // Clear stage so the next player is drawn manually
+    setActivePlayerId(null)
+    setCurrentBid(0)
+    setLeadingTeamId(null)
 
     return {
       success: true,
-      message: `SOLD! ${soldPlayerName} bought by ${winnerName} (${captainName}) for ${soldAmount} Lakhs!`
+      message: `SOLD! ${soldPlayerName} bought by ${winnerName} (${captainName}) for ${formatCurrency(soldAmount)}!`
     }
-  }, [activePlayer, leadingTeamId, currentBid, teams, players, getTeamBidLimit])
+  }, [activePlayer, leadingTeamId, currentBid, teams, getTeamBidLimit])
 
   // Mark Active Player as UNSOLD
   const markUnsold = useCallback(() => {
@@ -348,24 +336,16 @@ export function useAuctionStorage() {
 
     const unsoldName = activePlayer.name
 
-    // Pick next upcoming
-    const remaining = players.filter((p) => p.id !== activePlayer.id && p.status === 'upcoming')
-    if (remaining.length > 0) {
-      const nextOne = remaining[0]
-      setActivePlayerId(nextOne.id)
-      setCurrentBid(Number(nextOne.basePrice || 0))
-      setLeadingTeamId(null)
-    } else {
-      setActivePlayerId(null)
-      setCurrentBid(0)
-      setLeadingTeamId(null)
-    }
+    // Clear stage so the next player is drawn manually
+    setActivePlayerId(null)
+    setCurrentBid(0)
+    setLeadingTeamId(null)
 
     return {
       success: true,
       message: `${unsoldName} went UNSOLD.`
     }
-  }, [activePlayer, players])
+  }, [activePlayer])
 
   // Reset entire auction without deleting players/teams
   const resetAuction = useCallback(() => {
@@ -393,8 +373,8 @@ export function useAuctionStorage() {
   const loadSampleData = useCallback(() => {
     setPlayers(SAMPLE_PLAYERS)
     setTeams(SAMPLE_TEAMS)
-    setActivePlayerId(SAMPLE_PLAYERS[0].id)
-    setCurrentBid(SAMPLE_PLAYERS[0].basePrice)
+    setActivePlayerId(null)
+    setCurrentBid(0)
     setLeadingTeamId(null)
     setBidLogs([])
   }, [])

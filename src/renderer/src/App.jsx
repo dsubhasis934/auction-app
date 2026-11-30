@@ -60,7 +60,6 @@ export default function App() {
       <main className="main-content">
         {activeTab === 'arena' && (
           <AuctionArena
-            players={players}
             teams={teams}
             activePlayer={activePlayer}
             currentBid={currentBid}
@@ -72,7 +71,6 @@ export default function App() {
             getTeamBidLimit={getTeamBidLimit}
             maxSquadSize={maxSquadSize}
             onPickRandom={pickRandomPlayer}
-            onSelectPlayer={selectPlayer}
             onPlaceBid={placeBid}
             onMarkSold={markSold}
             onMarkUnsold={markUnsold}

@@ -1,53 +1,31 @@
 import { TrashIcon } from './Icons'
+import PlayerImageField from './PlayerImageField'
+import { PLAYER_ROLES } from '../utils/excelImport'
 
-const ROLES = ['All-Rounder', 'Batsman', 'Bowler', 'Wicketkeeper']
-
-export default function PlayerRowInput({ row, index, onChange, onRemove, canRemove }) {
-  const handleFileUpload = (e) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onload = (uploadEvent) => {
-        onChange(index, 'image', uploadEvent.target.result)
-      }
-      reader.readAsDataURL(file)
-    }
-  }
+export default function PlayerRowInput({
+  row,
+  index,
+  onChange,
+  onRemove,
+  canRemove,
+  rowErrors = []
+}) {
+  const hasError = rowErrors.length > 0
 
   return (
-    <div className="player-row-card">
+    <div className={`player-row-card ${hasError ? 'row-has-error' : ''}`}>
       <div className="row-index-badge">#{index + 1}</div>
 
       {/* Player Image Preview & Input */}
       <div className="row-field image-field">
         <label>Player Photo</label>
-        <div className="image-input-container">
-          <div className="avatar-preview">
-            {row.image ? (
-              <img src={row.image} alt={row.name || 'Player'} />
-            ) : (
-              <div className="avatar-placeholder">🏏</div>
-            )}
-          </div>
-          <div className="image-inputs">
-            <input
-              type="text"
-              placeholder="Paste Image URL or..."
-              value={row.image}
-              onChange={(e) => onChange(index, 'image', e.target.value)}
-              className="input-field input-sm"
-            />
-            <label className="file-upload-btn">
-              <span>Upload Local Photo</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileUpload}
-                style={{ display: 'none' }}
-              />
-            </label>
-          </div>
-        </div>
+        <PlayerImageField
+          image={row.image}
+          altName={row.name || 'Player'}
+          onChange={(val) => onChange(index, 'image', val)}
+          compact
+          showClear
+        />
       </div>
 
       {/* Player Name */}
@@ -67,12 +45,15 @@ export default function PlayerRowInput({ row, index, onChange, onRemove, canRemo
       <div className="row-field">
         <label>Role *</label>
         <select
-          value={row.role || 'All-Rounder'}
+          value={row.role || ''}
           onChange={(e) => onChange(index, 'role', e.target.value)}
           className="input-field"
           required
         >
-          {ROLES.map((r) => (
+          <option value="" disabled>
+            -- Select Role --
+          </option>
+          {PLAYER_ROLES.map((r) => (
             <option key={r} value={r}>
               {r}
             </option>
@@ -87,8 +68,8 @@ export default function PlayerRowInput({ row, index, onChange, onRemove, canRemo
           <span className="price-prefix">₹</span>
           <input
             type="number"
-            min="5"
-            step="5"
+            min="1"
+            step="1"
             placeholder="e.g. 50 or 200"
             value={row.basePrice}
             onChange={(e) => onChange(index, 'basePrice', e.target.value)}
@@ -100,7 +81,7 @@ export default function PlayerRowInput({ row, index, onChange, onRemove, canRemo
       </div>
 
       {/* Delete Row Button */}
-      {canRemove && (
+      {canRemove ? (
         <button
           type="button"
           onClick={() => onRemove(index)}
@@ -109,6 +90,12 @@ export default function PlayerRowInput({ row, index, onChange, onRemove, canRemo
         >
           <TrashIcon className="icon-sm" />
         </button>
+      ) : (
+        <div />
+      )}
+
+      {hasError && (
+        <div className="row-error-caption">Verification error: {rowErrors.join(' • ')}</div>
       )}
     </div>
   )

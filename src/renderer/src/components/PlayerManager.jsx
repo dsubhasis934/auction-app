@@ -1,13 +1,20 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import PlayerRowInput from './PlayerRowInput'
+import PlayerImageField from './PlayerImageField'
 import { PlusIcon, TrashIcon, EditIcon, CheckIcon, CloseIcon } from './Icons'
 import { formatCurrency } from '../utils/storage'
+import {
+  PLAYER_ROLES,
+  parsePlayerSpreadsheet,
+  validatePlayerRows,
+  downloadSamplePlayerTemplate
+} from '../utils/excelImport'
 
 const INITIAL_ROW = () => ({
   id: `temp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
   name: '',
   image: '',
-  role: 'All-Rounder', // default as requested
+  role: 'All-Rounder',
   basePrice: 50
 })
 
@@ -25,6 +32,17 @@ export default function PlayerManager({
   const [searchQuery, setSearchQuery] = useState('')
   const [editingPlayer, setEditingPlayer] = useState(null)
   const [formMessage, setFormMessage] = useState({ text: '', type: '' })
+  const [excelUploadInfo, setExcelUploadInfo] = useState(null)
+
+  const validation = useMemo(() => validatePlayerRows(rows), [rows])
+
+  const rowErrorMap = useMemo(() => {
+    const map = new Map()
+    validation.rowErrors.forEach((err) => map.set(err.rowIndex, err.issues))
+    return map
+  }, [validation])
+
+  const showHighlightErrors = Boolean(excelUploadInfo)
 
   // Handle row changes
   const handleRowChange = (index, field, value) => {
@@ -42,41 +60,80 @@ export default function PlayerManager({
 
   // Remove row
   const handleRemoveRow = (index) => {
-    setRows((prev) => prev.filter((_, i) => i !== index))
+    setRows((prev) => {
+      const next = prev.filter((_, i) => i !== index)
+      return next.length > 0 ? next : [INITIAL_ROW()]
+    })
+  }
+
+  // Handle Excel / CSV upload and runtime verification
+  const handleExcelUpload = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    setFormMessage({ text: '', type: '' })
+
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      try {
+        const buffer = event.target?.result
+        const result = parsePlayerSpreadsheet(buffer)
+
+        if (result.rows.length === 0) {
+          setExcelUploadInfo({
+            fileName: file.name,
+            hasHeaderOrFileError: true,
+            fileErrors: result.errors
+          })
+          return
+        }
+
+        const isSingleBlankRow = rows.length === 1 && !rows[0].name.trim() && !rows[0].image.trim()
+
+        setRows((prev) => (isSingleBlankRow ? result.rows : [...prev, ...result.rows]))
+        setExcelUploadInfo({
+          fileName: file.name,
+          hasHeaderOrFileError: false,
+          fileErrors: result.valid ? [] : result.errors
+        })
+      } catch (err) {
+        console.error('Failed to parse spreadsheet:', err)
+        setExcelUploadInfo({
+          fileName: file.name,
+          hasHeaderOrFileError: true,
+          fileErrors: ['Could not read this file. Please upload a valid .xlsx, .xls, or .csv file.']
+        })
+      }
+    }
+    reader.readAsArrayBuffer(file)
   }
 
   // Batch Submit Players
   const handleSubmitBatch = (e) => {
     e.preventDefault()
 
-    // Validate rows
-    const validPlayers = []
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i]
-      if (!r.name.trim()) {
-        setFormMessage({
-          text: `Player #${i + 1} is missing a Name!`,
-          type: 'error'
-        })
-        return
-      }
-      if (!r.basePrice || Number(r.basePrice) <= 0) {
-        setFormMessage({
-          text: `Player #${i + 1} (${r.name}) has an invalid Base Price!`,
-          type: 'error'
-        })
-        return
-      }
-      validPlayers.push({
-        name: r.name.trim(),
-        image: r.image.trim(),
-        role: r.role || 'All-Rounder',
-        basePrice: Number(r.basePrice)
+    if (!validation.valid) {
+      const firstErr = validation.rowErrors[0]
+      setFormMessage({
+        text: firstErr
+          ? `${firstErr.label}: ${firstErr.issues.join(', ')}`
+          : 'Please complete all required fields before submitting.',
+        type: 'error'
       })
+      return
     }
+
+    const validPlayers = rows.map((r) => ({
+      name: r.name.trim(),
+      image: r.image.trim(),
+      role: r.role,
+      basePrice: Number(r.basePrice)
+    }))
 
     onAddPlayers(validPlayers)
     setRows([INITIAL_ROW()])
+    setExcelUploadInfo(null)
     setFormMessage({
       text: `Successfully added ${validPlayers.length} player(s) to the auction pool!`,
       type: 'success'
@@ -91,11 +148,15 @@ export default function PlayerManager({
   const handleSaveEdit = (e) => {
     e.preventDefault()
     if (!editingPlayer.name.trim()) return
+    const parsedBid = Number(editingPlayer.basePrice)
+    if (!Number.isFinite(parsedBid) || parsedBid <= 0) return
+
     onUpdatePlayer({
       ...editingPlayer,
       name: editingPlayer.name.trim(),
+      image: (editingPlayer.image || '').trim(),
       role: editingPlayer.role,
-      basePrice: Number(editingPlayer.basePrice)
+      basePrice: parsedBid
     })
     setEditingPlayer(null)
   }
@@ -114,7 +175,9 @@ export default function PlayerManager({
       <div className="section-header">
         <div>
           <h2>Player Pool & Registration</h2>
-          <p className="subtitle">Register players individually or in bulk with dynamic rows</p>
+          <p className="subtitle">
+            Register players individually, in bulk rows, or import from an Excel spreadsheet
+          </p>
         </div>
         <div className="stats-pill">
           <span>{players.length} Total Players</span>
@@ -127,20 +190,93 @@ export default function PlayerManager({
           <div>
             <h3>Add Players to Auction Pool</h3>
             <p className="helper-text">
-              Name, Role (default: All-Rounder), and Base Price are required. Use the + icon to add
-              more player rows.
+              Name, Role, and Base Price (in Lakhs) are required. Upload an Excel/CSV file with{' '}
+              <strong>Name</strong>, <strong>Role</strong> (or <strong>Roll</strong>), and{' '}
+              <strong>Bid</strong> columns to verify and load players automatically.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleAddRow}
-            className="btn btn-gold"
-            title="Add another player field"
-          >
-            <PlusIcon className="icon-sm" />
-            <span>Add Row</span>
-          </button>
+          <div className="player-form-toolbar">
+            <button
+              type="button"
+              onClick={downloadSamplePlayerTemplate}
+              className="btn btn-secondary btn-sm"
+              title="Download a sample Excel template (.xlsx)"
+            >
+              <span>Download Template</span>
+            </button>
+            <label
+              className="btn btn-secondary btn-sm excel-upload-label"
+              title="Upload .xlsx, .xls, or .csv with Name, Role/Roll, and Bid"
+            >
+              <span>Import Excel / CSV</span>
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleExcelUpload}
+                style={{ display: 'none' }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleAddRow}
+              className="btn btn-gold"
+              title="Add another player field"
+            >
+              <PlusIcon className="icon-sm" />
+              <span>Add Row</span>
+            </button>
+          </div>
         </div>
+
+        {excelUploadInfo && (
+          <div
+            className={
+              !excelUploadInfo.hasHeaderOrFileError && validation.valid
+                ? 'alert-success'
+                : 'alert-error'
+            }
+          >
+            {excelUploadInfo.hasHeaderOrFileError ? (
+              <div>
+                <strong>Verification failed for &quot;{excelUploadInfo.fileName}&quot;:</strong>
+                <ul className="verification-error-list">
+                  {excelUploadInfo.fileErrors.map((err, i) => (
+                    <li key={i}>{err}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : validation.valid ? (
+              <div>
+                <strong>
+                  Verified {rows.length} player(s) from &quot;{excelUploadInfo.fileName}&quot; — all
+                  required fields are valid.
+                </strong>{' '}
+                Click{' '}
+                <strong>
+                  Save {rows.length} Player{rows.length > 1 ? 's' : ''} to Pool
+                </strong>{' '}
+                below to add them.
+              </div>
+            ) : (
+              <div>
+                <strong>
+                  Runtime verification failed for &quot;{excelUploadInfo.fileName}&quot; (fix
+                  highlighted rows before submitting):
+                </strong>
+                <ul className="verification-error-list">
+                  {validation.rowErrors.slice(0, 8).map((err) => (
+                    <li key={err.rowIndex}>
+                      {err.label}: {err.issues.join(', ')}
+                    </li>
+                  ))}
+                  {validation.rowErrors.length > 8 && (
+                    <li>...and {validation.rowErrors.length - 8} more row(s) with errors.</li>
+                  )}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
 
         {formMessage.text && (
           <div className={formMessage.type === 'error' ? 'alert-error' : 'alert-success'}>
@@ -158,17 +294,42 @@ export default function PlayerManager({
                 onChange={handleRowChange}
                 onRemove={handleRemoveRow}
                 canRemove={rows.length > 1}
+                rowErrors={showHighlightErrors ? rowErrorMap.get(index) || [] : []}
               />
             ))}
           </div>
 
           <div className="batch-submit-bar">
-            <button type="button" onClick={handleAddRow} className="btn btn-secondary">
-              <PlusIcon className="icon-sm" />
-              <span>Add Another Player</span>
-            </button>
+            <div className="batch-left-actions">
+              <button type="button" onClick={handleAddRow} className="btn btn-secondary">
+                <PlusIcon className="icon-sm" />
+                <span>Add Another Player</span>
+              </button>
+              {rows.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRows([INITIAL_ROW()])
+                    setExcelUploadInfo(null)
+                    setFormMessage({ text: '', type: '' })
+                  }}
+                  className="btn btn-secondary"
+                >
+                  Clear Rows
+                </button>
+              )}
+            </div>
 
-            <button type="submit" className="btn btn-primary btn-lg">
+            <button
+              type="submit"
+              disabled={!validation.valid}
+              className={`btn btn-lg ${validation.valid ? 'btn-primary' : 'btn-secondary btn-disabled'}`}
+              title={
+                validation.valid
+                  ? 'Add verified players to the auction pool'
+                  : 'Complete all required fields (Name, Role, Bid) to submit'
+              }
+            >
               <CheckIcon className="icon-sm" />
               <span>
                 Save {rows.length} Player{rows.length > 1 ? 's' : ''} to Pool
@@ -198,10 +359,11 @@ export default function PlayerManager({
             className="input-field select-sm"
           >
             <option value="ALL">All Roles</option>
-            <option value="Batsman">Batsman</option>
-            <option value="Bowler">Bowler</option>
-            <option value="All-Rounder">All-Rounder</option>
-            <option value="Wicketkeeper">Wicketkeeper</option>
+            {PLAYER_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -328,27 +490,29 @@ export default function PlayerManager({
                 />
               </div>
 
-              <div className="form-group">
-                <label>Image URL</label>
-                <input
-                  type="text"
-                  value={editingPlayer.image}
-                  onChange={(e) => setEditingPlayer((prev) => ({ ...prev, image: e.target.value }))}
-                  className="input-field"
+              <div className="form-group form-group-full">
+                <label>Player Photo (URL or Local File)</label>
+                <PlayerImageField
+                  image={editingPlayer.image || ''}
+                  altName={editingPlayer.name || 'Player'}
+                  onChange={(val) => setEditingPlayer((prev) => ({ ...prev, image: val }))}
+                  showClear
                 />
               </div>
 
               <div className="form-group">
-                <label>Role</label>
+                <label>Role *</label>
                 <select
                   value={editingPlayer.role}
                   onChange={(e) => setEditingPlayer((prev) => ({ ...prev, role: e.target.value }))}
                   className="input-field"
+                  required
                 >
-                  <option value="All-Rounder">All-Rounder</option>
-                  <option value="Batsman">Batsman</option>
-                  <option value="Bowler">Bowler</option>
-                  <option value="Wicketkeeper">Wicketkeeper</option>
+                  {PLAYER_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -356,8 +520,8 @@ export default function PlayerManager({
                 <label>Base Price (in Lakhs) *</label>
                 <input
                   type="number"
-                  min="5"
-                  step="5"
+                  min="1"
+                  step="1"
                   value={editingPlayer.basePrice}
                   onChange={(e) =>
                     setEditingPlayer((prev) => ({

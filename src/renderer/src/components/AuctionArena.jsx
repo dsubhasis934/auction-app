@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import PlayerSpotlight from './PlayerSpotlight'
 import BiddingControls from './BiddingControls'
 import { ShuffleIcon, GavelIcon } from './Icons'
 import { formatCurrency } from '../utils/storage'
 
 export default function AuctionArena({
-  players,
   teams,
   activePlayer,
   currentBid,
@@ -17,12 +16,24 @@ export default function AuctionArena({
   getTeamBidLimit,
   maxSquadSize,
   onPickRandom,
-  onSelectPlayer,
   onPlaceBid,
   onMarkSold,
   onMarkUnsold
 }) {
   const [lotMessage, setLotMessage] = useState('')
+  const messageTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (messageTimerRef.current) clearTimeout(messageTimerRef.current)
+    }
+  }, [])
+
+  const showTimedMessage = (msg) => {
+    if (messageTimerRef.current) clearTimeout(messageTimerRef.current)
+    setLotMessage(msg)
+    messageTimerRef.current = setTimeout(() => setLotMessage(''), 4000)
+  }
 
   const handleDrawRandom = () => {
     setLotMessage('')
@@ -30,11 +41,26 @@ export default function AuctionArena({
     if (!res.success) {
       setLotMessage(res.message)
     } else {
-      setLotMessage(
+      showTimedMessage(
         `🎲 Selected: ${res.player.name} (${res.player.role})! Base: ${formatCurrency(res.player.basePrice)}`
       )
-      setTimeout(() => setLotMessage(''), 4000)
     }
+  }
+
+  const handleMarkSold = () => {
+    const res = onMarkSold()
+    if (res.success) {
+      showTimedMessage(`✅ ${res.message}`)
+    }
+    return res
+  }
+
+  const handleMarkUnsold = () => {
+    const res = onMarkUnsold()
+    if (res.success) {
+      showTimedMessage(`❌ ${res.message}`)
+    }
+    return res
   }
 
   return (
@@ -63,25 +89,6 @@ export default function AuctionArena({
             <span>🎲 Pick Random Player (Lot Draw)</span>
           </button>
         </div>
-
-        {/* Manual Player Selector */}
-        <div className="manual-player-select">
-          <label>Or select player manually:</label>
-          <select
-            value={activePlayer?.id || ''}
-            onChange={(e) => onSelectPlayer(e.target.value)}
-            className="input-field select-sm"
-          >
-            <option value="" disabled>
-              -- Select Player --
-            </option>
-            {players.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} ({p.role}) - [{p.status.toUpperCase()}]
-              </option>
-            ))}
-          </select>
-        </div>
       </div>
 
       {lotMessage && <div className="alert-success lot-alert">{lotMessage}</div>}
@@ -103,8 +110,8 @@ export default function AuctionArena({
         getTeamBidLimit={getTeamBidLimit}
         maxSquadSize={maxSquadSize}
         onPlaceBid={onPlaceBid}
-        onMarkSold={onMarkSold}
-        onMarkUnsold={onMarkUnsold}
+        onMarkSold={handleMarkSold}
+        onMarkUnsold={handleMarkUnsold}
       />
 
       {/* Live Bidding Activity Log */}
