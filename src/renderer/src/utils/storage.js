@@ -69,7 +69,8 @@ export const SAMPLE_PLAYERS = [
   {
     id: 'player_1',
     name: 'Virat Kohli',
-    image: 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?w=400&auto=format&fit=crop&q=80',
+    image:
+      'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?w=400&auto=format&fit=crop&q=80',
     role: 'Batsman',
     basePrice: 200, // 2 Cr in Lakhs
     status: 'upcoming',
@@ -79,7 +80,8 @@ export const SAMPLE_PLAYERS = [
   {
     id: 'player_2',
     name: 'Jasprit Bumrah',
-    image: 'https://images.unsplash.com/photo-1508807526345-15e9b5f4eaff?w=400&auto=format&fit=crop&q=80',
+    image:
+      'https://images.unsplash.com/photo-1508807526345-15e9b5f4eaff?w=400&auto=format&fit=crop&q=80',
     role: 'Bowler',
     basePrice: 200,
     status: 'upcoming',
@@ -89,7 +91,8 @@ export const SAMPLE_PLAYERS = [
   {
     id: 'player_3',
     name: 'Andre Russell',
-    image: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=400&auto=format&fit=crop&q=80',
+    image:
+      'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=400&auto=format&fit=crop&q=80',
     role: 'All-Rounder',
     basePrice: 200,
     status: 'upcoming',
@@ -99,7 +102,8 @@ export const SAMPLE_PLAYERS = [
   {
     id: 'player_4',
     name: 'Rishabh Pant',
-    image: 'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=400&auto=format&fit=crop&q=80',
+    image:
+      'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=400&auto=format&fit=crop&q=80',
     role: 'Wicketkeeper',
     basePrice: 200,
     status: 'upcoming',
@@ -109,7 +113,8 @@ export const SAMPLE_PLAYERS = [
   {
     id: 'player_5',
     name: 'Rinku Singh',
-    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80',
+    image:
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80',
     role: 'Batsman',
     basePrice: 100,
     status: 'upcoming',
@@ -119,7 +124,8 @@ export const SAMPLE_PLAYERS = [
   {
     id: 'player_6',
     name: 'Sunil Narine',
-    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
+    image:
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
     role: 'All-Rounder',
     basePrice: 200,
     status: 'upcoming',

@@ -12,21 +12,15 @@ export function useAuctionStorage() {
   const [players, setPlayers] = useState(() =>
     loadFromStorage(STORAGE_KEYS.PLAYERS, SAMPLE_PLAYERS)
   )
-  const [teams, setTeams] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.TEAMS, SAMPLE_TEAMS)
-  )
+  const [teams, setTeams] = useState(() => loadFromStorage(STORAGE_KEYS.TEAMS, SAMPLE_TEAMS))
   const [activePlayerId, setActivePlayerId] = useState(() =>
     loadFromStorage(STORAGE_KEYS.ACTIVE_PLAYER_ID, null)
   )
-  const [currentBid, setCurrentBid] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.CURRENT_BID, 0)
-  )
+  const [currentBid, setCurrentBid] = useState(() => loadFromStorage(STORAGE_KEYS.CURRENT_BID, 0))
   const [leadingTeamId, setLeadingTeamId] = useState(() =>
     loadFromStorage(STORAGE_KEYS.LEADING_TEAM_ID, null)
   )
-  const [bidLogs, setBidLogs] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.BID_LOGS, [])
-  )
+  const [bidLogs, setBidLogs] = useState(() => loadFromStorage(STORAGE_KEYS.BID_LOGS, []))
 
   // Persist whenever state changes
   useEffect(() => {
@@ -162,9 +156,7 @@ export function useAuctionStorage() {
 
   // Update Team
   const updateTeam = useCallback((updatedTeam) => {
-    setTeams((prev) =>
-      prev.map((t) => (t.id === updatedTeam.id ? { ...t, ...updatedTeam } : t))
-    )
+    setTeams((prev) => prev.map((t) => (t.id === updatedTeam.id ? { ...t, ...updatedTeam } : t)))
   }, [])
 
   // Delete Team
@@ -179,17 +171,7 @@ export function useAuctionStorage() {
       if (!team) return { success: false, message: 'Team not found' }
       if (!activePlayer) return { success: false, message: 'No active player for bidding' }
 
-      let nextBid = 0
-      if (isCustom) {
-        nextBid = Number(incrementOrAmount)
-      } else {
-        // If no bid placed yet, starting bid can be current base price or base + increment
-        if (leadingTeamId === null) {
-          nextBid = currentBid + Number(incrementOrAmount)
-        } else {
-          nextBid = currentBid + Number(incrementOrAmount)
-        }
-      }
+      const nextBid = isCustom ? Number(incrementOrAmount) : currentBid + Number(incrementOrAmount)
 
       if (nextBid <= currentBid && leadingTeamId !== null) {
         return { success: false, message: 'Bid must be higher than the current bid' }
@@ -301,9 +283,7 @@ export function useAuctionStorage() {
     const unsoldName = activePlayer.name
 
     // Pick next upcoming
-    const remaining = players.filter(
-      (p) => p.id !== activePlayer.id && p.status === 'upcoming'
-    )
+    const remaining = players.filter((p) => p.id !== activePlayer.id && p.status === 'upcoming')
     if (remaining.length > 0) {
       const nextOne = remaining[0]
       setActivePlayerId(nextOne.id)

@@ -1,34 +1,103 @@
-import Versions from './components/Versions'
-import electronLogo from './assets/electron.svg'
+import { useState } from 'react'
+import Navbar from './components/Navbar'
+import AuctionArena from './components/AuctionArena'
+import PlayerManager from './components/PlayerManager'
+import TeamManager from './components/TeamManager'
+import SquadSummary from './components/SquadSummary'
+import { useAuctionStorage } from './hooks/useAuctionStorage'
+import './assets/auction.css'
 
-function App() {
-  const ipcHandle = () => window.electron.ipcRenderer.send('ping')
+export default function App() {
+  const [activeTab, setActiveTab] = useState('arena')
+
+  const {
+    players,
+    teams,
+    activePlayer,
+    currentBid,
+    leadingTeam,
+    leadingTeamId,
+    bidLogs,
+    remainingPlayers,
+    unsoldPlayers,
+    soldPlayers,
+    selectPlayer,
+    pickRandomPlayer,
+    addPlayers,
+    updatePlayer,
+    deletePlayer,
+    addTeam,
+    updateTeam,
+    deleteTeam,
+    placeBid,
+    markSold,
+    markUnsold,
+    resetAuction,
+    loadSampleData,
+    clearAllData
+  } = useAuctionStorage()
+
+  const handleSelectForAuction = (playerId) => {
+    selectPlayer(playerId)
+    setActiveTab('arena')
+  }
 
   return (
-    <>
-      <img alt="logo" className="logo" src={electronLogo} />
-      <div className="creator">Powered by electron-vite</div>
-      <div className="text">
-        Build an Electron app with <span className="react">React</span>
-      </div>
-      <p className="tip">
-        Please try pressing <code>F12</code> to open the devTool
-      </p>
-      <div className="actions">
-        <div className="action">
-          <a href="https://electron-vite.org/" target="_blank" rel="noreferrer">
-            Documentation
-          </a>
-        </div>
-        <div className="action">
-          <a target="_blank" rel="noreferrer" onClick={ipcHandle}>
-            Send IPC
-          </a>
-        </div>
-      </div>
-      <Versions></Versions>
-    </>
+    <div className="app-container">
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        playerCount={players.length}
+        teamCount={teams.length}
+        soldCount={soldPlayers.length}
+        onResetAuction={resetAuction}
+        onLoadSampleData={loadSampleData}
+        onClearAllData={clearAllData}
+      />
+
+      <main className="main-content">
+        {activeTab === 'arena' && (
+          <AuctionArena
+            players={players}
+            teams={teams}
+            activePlayer={activePlayer}
+            currentBid={currentBid}
+            leadingTeam={leadingTeam}
+            leadingTeamId={leadingTeamId}
+            bidLogs={bidLogs}
+            remainingPlayers={remainingPlayers}
+            unsoldPlayers={unsoldPlayers}
+            onPickRandom={pickRandomPlayer}
+            onSelectPlayer={selectPlayer}
+            onPlaceBid={placeBid}
+            onMarkSold={markSold}
+            onMarkUnsold={markUnsold}
+          />
+        )}
+
+        {activeTab === 'players' && (
+          <PlayerManager
+            players={players}
+            teams={teams}
+            onAddPlayers={addPlayers}
+            onUpdatePlayer={updatePlayer}
+            onDeletePlayer={deletePlayer}
+            onSelectForAuction={handleSelectForAuction}
+          />
+        )}
+
+        {activeTab === 'teams' && (
+          <TeamManager
+            teams={teams}
+            players={players}
+            onAddTeam={addTeam}
+            onUpdateTeam={updateTeam}
+            onDeleteTeam={deleteTeam}
+          />
+        )}
+
+        {activeTab === 'squads' && <SquadSummary teams={teams} players={players} />}
+      </main>
+    </div>
   )
 }
-
-export default App
