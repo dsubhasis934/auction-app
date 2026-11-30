@@ -6,6 +6,7 @@ import {
   MAX_SQUAD_SIZE,
   DEFAULT_MIN_BASE_PRICE,
   formatCurrency,
+  computeReducedBasePrice,
   loadFromStorage,
   saveToStorage,
   clearAuctionStorage
@@ -22,6 +23,9 @@ export function useAuctionStorage() {
     loadFromStorage(STORAGE_KEYS.LEADING_TEAM_ID, null)
   )
   const [bidLogs, setBidLogs] = useState(() => loadFromStorage(STORAGE_KEYS.BID_LOGS, []))
+  const [auctionPhase, setAuctionPhase] = useState(() =>
+    loadFromStorage(STORAGE_KEYS.AUCTION_PHASE, 'normal')
+  )
 
   // Persist whenever state changes
   useEffect(() => {
@@ -48,6 +52,10 @@ export function useAuctionStorage() {
     saveToStorage(STORAGE_KEYS.BID_LOGS, bidLogs)
   }, [bidLogs])
 
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.AUCTION_PHASE, auctionPhase)
+  }, [auctionPhase])
+
   // Active Player object
   const activePlayer = useMemo(() => {
     return players.find((p) => p.id === activePlayerId) || null
@@ -68,6 +76,11 @@ export function useAuctionStorage() {
     return players.filter((p) => p.status === 'unsold')
   }, [players])
 
+  // Unsold players queued in the active re-auction round
+  const reauctionPool = useMemo(() => {
+    return players.filter((p) => p.status === 'unsold' && p.reauctionPending)
+  }, [players])
+
   // Sold players
   const soldPlayers = useMemo(() => {
     return players.filter((p) => p.status === 'sold')
@@ -85,15 +98,23 @@ export function useAuctionStorage() {
     [players]
   )
 
-  // Pick Random Player from remaining pool
+  // Pick Random Player from upcoming pool (or unsold re-auction pool when active)
   const pickRandomPlayer = useCallback(() => {
-    // Priority: upcoming first, then unsold if no upcoming left
-    let pool = players.filter((p) => p.status === 'upcoming')
-    if (pool.length === 0) {
-      pool = players.filter((p) => p.status === 'unsold')
+    const upcomingPool = players.filter((p) => p.status === 'upcoming')
+    let pool = upcomingPool
+
+    if (pool.length === 0 && auctionPhase === 'reauction') {
+      pool = players.filter((p) => p.status === 'unsold' && p.reauctionPending)
     }
 
     if (pool.length === 0) {
+      if (auctionPhase === 'normal' && unsoldPlayers.length > 0) {
+        return {
+          success: false,
+          message:
+            'All normal players are finished! Click "Re-Auction Unsold Players" below to re-auction unsold players with a reduced bid.'
+        }
+      }
       return { success: false, message: 'All players have been auctioned!' }
     }
 
@@ -103,7 +124,50 @@ export function useAuctionStorage() {
     setCurrentBid(Number(selected.basePrice || 0))
     setLeadingTeamId(null)
     return { success: true, player: selected }
-  }, [players])
+  }, [players, auctionPhase, unsoldPlayers.length])
+
+  // Start Unsold Re-Auction with percentage-reduced base price
+  const startUnsoldReauction = useCallback(
+    (discountPercent = 50) => {
+      if (remainingPlayers.length > 0) {
+        return {
+          success: false,
+          message: `Complete all ${remainingPlayers.length} upcoming player(s) before starting Unsold Re-Auction.`
+        }
+      }
+      if (unsoldPlayers.length === 0) {
+        return { success: false, message: 'No unsold players available to re-auction.' }
+      }
+
+      const pct = Math.min(95, Math.max(0, Number(discountPercent) || 0))
+
+      setPlayers((prev) =>
+        prev.map((p) =>
+          p.status === 'unsold'
+            ? {
+                ...p,
+                originalBasePrice: p.originalBasePrice ?? p.basePrice,
+                basePrice: computeReducedBasePrice(p.basePrice, pct),
+                reauctionPending: true
+              }
+            : p
+        )
+      )
+
+      setAuctionPhase('reauction')
+      setActivePlayerId(null)
+      setCurrentBid(0)
+      setLeadingTeamId(null)
+
+      return {
+        success: true,
+        count: unsoldPlayers.length,
+        discountPercent: pct,
+        message: `Unsold Re-Auction started for ${unsoldPlayers.length} player(s) with ${pct}% reduced base price!`
+      }
+    },
+    [remainingPlayers.length, unsoldPlayers.length]
+  )
 
   // Add Players in batch or single
   const addPlayers = useCallback((newPlayersList) => {
@@ -181,9 +245,13 @@ export function useAuctionStorage() {
         return { isFull: true, squadCount, maxAllowedBid: 0, reserveNeeded: 0, slotsNeeded: 0 }
       }
 
-      // Min base price among upcoming players
+      // Min base price among players still waiting in the current pool
       const upcomingBasePrices = players
-        .filter((p) => p.status === 'upcoming')
+        .filter(
+          (p) =>
+            p.status === 'upcoming' ||
+            (auctionPhase === 'reauction' && p.status === 'unsold' && p.reauctionPending)
+        )
         .map((p) => Number(p.basePrice) || DEFAULT_MIN_BASE_PRICE)
       const minBase =
         upcomingBasePrices.length > 0 ? Math.min(...upcomingBasePrices) : DEFAULT_MIN_BASE_PRICE
@@ -203,7 +271,7 @@ export function useAuctionStorage() {
         minBase
       }
     },
-    [teams, players]
+    [teams, players, auctionPhase]
   )
 
   // Place Bid by a Team / Captain
@@ -295,7 +363,8 @@ export function useAuctionStorage() {
               ...p,
               status: 'sold',
               soldToTeamId: winner.id,
-              soldPrice: currentBid
+              soldPrice: currentBid,
+              reauctionPending: false
             }
           : p
       )
@@ -311,11 +380,18 @@ export function useAuctionStorage() {
     setCurrentBid(0)
     setLeadingTeamId(null)
 
+    if (auctionPhase === 'reauction') {
+      const othersPending = players.some(
+        (p) => p.id !== activePlayer.id && p.status === 'unsold' && p.reauctionPending
+      )
+      if (!othersPending) setAuctionPhase('normal')
+    }
+
     return {
       success: true,
       message: `SOLD! ${soldPlayerName} bought by ${winnerName} (${captainName}) for ${formatCurrency(soldAmount)}!`
     }
-  }, [activePlayer, leadingTeamId, currentBid, teams, getTeamBidLimit])
+  }, [activePlayer, leadingTeamId, currentBid, teams, players, auctionPhase, getTeamBidLimit])
 
   // Mark Active Player as UNSOLD
   const markUnsold = useCallback(() => {
@@ -328,7 +404,8 @@ export function useAuctionStorage() {
               ...p,
               status: 'unsold',
               soldToTeamId: null,
-              soldPrice: null
+              soldPrice: null,
+              reauctionPending: false
             }
           : p
       )
@@ -341,17 +418,27 @@ export function useAuctionStorage() {
     setCurrentBid(0)
     setLeadingTeamId(null)
 
+    if (auctionPhase === 'reauction') {
+      const othersPending = players.some(
+        (p) => p.id !== activePlayer.id && p.status === 'unsold' && p.reauctionPending
+      )
+      if (!othersPending) setAuctionPhase('normal')
+    }
+
     return {
       success: true,
       message: `${unsoldName} went UNSOLD.`
     }
-  }, [activePlayer])
+  }, [activePlayer, players, auctionPhase])
 
   // Reset entire auction without deleting players/teams
   const resetAuction = useCallback(() => {
     setPlayers((prev) =>
       prev.map((p) => ({
         ...p,
+        basePrice: p.originalBasePrice ?? p.basePrice,
+        originalBasePrice: undefined,
+        reauctionPending: false,
         status: 'upcoming',
         soldToTeamId: null,
         soldPrice: null
@@ -363,6 +450,7 @@ export function useAuctionStorage() {
         remainingBudget: t.budget
       }))
     )
+    setAuctionPhase('normal')
     setActivePlayerId(null)
     setCurrentBid(0)
     setLeadingTeamId(null)
@@ -373,17 +461,55 @@ export function useAuctionStorage() {
   const loadSampleData = useCallback(() => {
     setPlayers(SAMPLE_PLAYERS)
     setTeams(SAMPLE_TEAMS)
+    setAuctionPhase('normal')
     setActivePlayerId(null)
     setCurrentBid(0)
     setLeadingTeamId(null)
     setBidLogs([])
   }, [])
 
+  // Clear only players (keep registered teams and restore their full budgets)
+  const clearAllPlayers = useCallback(() => {
+    setPlayers([])
+    setTeams((prev) =>
+      prev.map((t) => ({
+        ...t,
+        remainingBudget: t.budget
+      }))
+    )
+    setAuctionPhase('normal')
+    setActivePlayerId(null)
+    setCurrentBid(0)
+    setLeadingTeamId(null)
+    setBidLogs([])
+  }, [])
+
+  // Clear only teams (keep registered players and reset any sold players to upcoming)
+  const clearAllTeams = useCallback(() => {
+    setTeams([])
+    setPlayers((prev) =>
+      prev.map((p) =>
+        p.status === 'sold'
+          ? {
+              ...p,
+              status: 'upcoming',
+              soldToTeamId: null,
+              soldPrice: null
+            }
+          : p
+      )
+    )
+    setLeadingTeamId(null)
+    setCurrentBid(activePlayer ? Number(activePlayer.basePrice || 0) : 0)
+    setBidLogs([])
+  }, [activePlayer])
+
   // Clear all data
   const clearAllData = useCallback(() => {
     clearAuctionStorage()
     setPlayers([])
     setTeams([])
+    setAuctionPhase('normal')
     setActivePlayerId(null)
     setCurrentBid(0)
     setLeadingTeamId(null)
@@ -399,11 +525,14 @@ export function useAuctionStorage() {
     leadingTeam,
     leadingTeamId,
     bidLogs,
+    auctionPhase,
     remainingPlayers,
     unsoldPlayers,
+    reauctionPool,
     soldPlayers,
     selectPlayer,
     pickRandomPlayer,
+    startUnsoldReauction,
     addPlayers,
     updatePlayer,
     deletePlayer,
@@ -417,6 +546,8 @@ export function useAuctionStorage() {
     maxSquadSize: MAX_SQUAD_SIZE,
     resetAuction,
     loadSampleData,
+    clearAllPlayers,
+    clearAllTeams,
     clearAllData
   }
 }

@@ -18,11 +18,14 @@ export default function App() {
     leadingTeam,
     leadingTeamId,
     bidLogs,
+    auctionPhase,
     remainingPlayers,
     unsoldPlayers,
+    reauctionPool,
     soldPlayers,
     selectPlayer,
     pickRandomPlayer,
+    startUnsoldReauction,
     addPlayers,
     updatePlayer,
     deletePlayer,
@@ -36,7 +39,8 @@ export default function App() {
     maxSquadSize,
     resetAuction,
     loadSampleData,
-    clearAllData
+    clearAllPlayers,
+    clearAllTeams
   } = useAuctionStorage()
 
   const handleSelectForAuction = (playerId) => {
@@ -54,7 +58,8 @@ export default function App() {
         soldCount={soldPlayers.length}
         onResetAuction={resetAuction}
         onLoadSampleData={loadSampleData}
-        onClearAllData={clearAllData}
+        onClearAllPlayers={clearAllPlayers}
+        onClearAllTeams={clearAllTeams}
       />
 
       <main className="main-content">
@@ -66,11 +71,14 @@ export default function App() {
             leadingTeam={leadingTeam}
             leadingTeamId={leadingTeamId}
             bidLogs={bidLogs}
+            auctionPhase={auctionPhase}
             remainingPlayers={remainingPlayers}
             unsoldPlayers={unsoldPlayers}
+            reauctionPool={reauctionPool}
             getTeamBidLimit={getTeamBidLimit}
             maxSquadSize={maxSquadSize}
             onPickRandom={pickRandomPlayer}
+            onStartUnsoldReauction={startUnsoldReauction}
             onPlaceBid={placeBid}
             onMarkSold={markSold}
             onMarkUnsold={markUnsold}

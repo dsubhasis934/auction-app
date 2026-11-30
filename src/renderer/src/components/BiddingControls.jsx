@@ -13,6 +13,7 @@ const QUICK_INCREMENTS = [
 export default function BiddingControls({
   teams,
   activePlayer,
+  isDrawing = false,
   currentBid,
   leadingTeamId,
   getTeamBidLimit,
@@ -25,13 +26,12 @@ export default function BiddingControls({
   const [customBidCr, setCustomBidCr] = useState('')
   const [actionError, setActionError] = useState('')
 
-  if (!activePlayer || activePlayer.status === 'sold') {
-    return null
-  }
-
+  const isBiddingActive = Boolean(!isDrawing && activePlayer && activePlayer.status !== 'sold')
   const selectedTeam = teams.find((t) => t.id === selectedTeamId) || teams[0]
+  const effectiveSelectedTeamId = selectedTeam?.id || ''
 
   const handleIncrementBid = (teamId, incrementLakhs) => {
+    if (!isBiddingActive) return
     setActionError('')
     const res = onPlaceBid(teamId, incrementLakhs, false)
     if (!res.success) {
@@ -41,8 +41,8 @@ export default function BiddingControls({
 
   const handleCustomBidSubmit = (e) => {
     e.preventDefault()
+    if (!isBiddingActive || !selectedTeam) return
     setActionError('')
-    if (!selectedTeam) return
     const customLakhs = crToLakhs(customBidCr)
     if (customLakhs <= currentBid) {
       setActionError(`Custom bid must be greater than current bid (${formatCurrency(currentBid)})`)
@@ -57,6 +57,7 @@ export default function BiddingControls({
   }
 
   const handleSoldClick = () => {
+    if (!isBiddingActive) return
     setActionError('')
     const res = onMarkSold()
     if (!res.success) {
@@ -65,6 +66,7 @@ export default function BiddingControls({
   }
 
   const handleUnsoldClick = () => {
+    if (!isBiddingActive) return
     setActionError('')
     const res = onMarkUnsold()
     if (!res.success) {
@@ -78,109 +80,120 @@ export default function BiddingControls({
         <div className="title-group">
           <GavelIcon className="icon-md" />
           <h3>Captain Bidding Console</h3>
+          {!isBiddingActive && (
+            <span className="bidding-paused-pill">Waiting for Player Draw — Bidding Paused</span>
+          )}
         </div>
         <p className="helper-text">
-          Max {maxSquadSize} players per team. Purse Reserve enforces minimum balance for
-          remaining slots.
+          Max {maxSquadSize} players per team. Purse Reserve enforces minimum balance for remaining
+          slots.
         </p>
       </div>
 
       {actionError && <div className="alert-error">{actionError}</div>}
 
-      {/* Captains Grid - Direct Bid Raising by Captain */}
+      {/* Captains Grid - Always visible so captains can monitor purse, reserve & squad */}
       <div className="captains-bidding-section">
         <label className="section-label">Captains in the Bidding War:</label>
-        <div className="captains-grid">
-          {teams.map((team) => {
-            const isLeading = team.id === leadingTeamId
-            const isSelected = team.id === selectedTeamId
+        {teams.length === 0 ? (
+          <div className="empty-history">
+            No teams registered yet. Add teams in the Teams &amp; Captains tab.
+          </div>
+        ) : (
+          <div className="captains-grid">
+            {teams.map((team) => {
+              const isLeading = isBiddingActive && team.id === leadingTeamId
+              const isSelected = team.id === effectiveSelectedTeamId
 
-            const limit = getTeamBidLimit
-              ? getTeamBidLimit(team.id)
-              : {
-                  squadCount: 0,
-                  isFull: false,
-                  maxAllowedBid: team.remainingBudget,
-                  reserveNeeded: 0
-                }
+              const limit = getTeamBidLimit
+                ? getTeamBidLimit(team.id)
+                : {
+                    squadCount: 0,
+                    isFull: false,
+                    maxAllowedBid: team.remainingBudget,
+                    reserveNeeded: 0
+                  }
 
-            return (
-              <div
-                key={team.id}
-                className={`captain-card ${isLeading ? 'is-leading' : ''} ${isSelected ? 'is-active-selection' : ''} ${limit.isFull ? 'squad-locked' : ''}`}
-                style={{ borderColor: team.color }}
-                onClick={() => {
-                  if (!limit.isFull) setSelectedTeamId(team.id)
-                }}
-              >
-                <div className="captain-info">
-                  <div className="captain-name-row">
-                    <span className="captain-title">Captain {team.captain}</span>
-                    <div className="captain-badges">
-                      {isLeading && <span className="leader-badge">CURRENT HIGHEST</span>}
-                      <span className={`squad-limit-pill ${limit.isFull ? 'pill-full' : ''}`}>
-                        Squad: {limit.squadCount}/{maxSquadSize}
-                      </span>
+              return (
+                <div
+                  key={team.id}
+                  className={`captain-card ${isLeading ? 'is-leading' : ''} ${isSelected ? 'is-active-selection' : ''} ${limit.isFull ? 'squad-locked' : ''}`}
+                  style={{ borderColor: team.color }}
+                  onClick={() => {
+                    if (!limit.isFull) setSelectedTeamId(team.id)
+                  }}
+                >
+                  <div className="captain-info">
+                    <div className="captain-name-row">
+                      <span className="captain-title">Captain {team.captain}</span>
+                      <div className="captain-badges">
+                        {isLeading && <span className="leader-badge">CURRENT HIGHEST</span>}
+                        <span className={`squad-limit-pill ${limit.isFull ? 'pill-full' : ''}`}>
+                          Squad: {limit.squadCount}/{maxSquadSize}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span className="captain-team" style={{ color: team.color }}>
+                      {team.name}
+                    </span>
+
+                    <div className="captain-purse-tag">
+                      Purse: <strong>{formatCurrency(team.remainingBudget)}</strong>
+                      {!limit.isFull && (
+                        <span className="reserve-subtag">
+                          (Max Bid: {formatCurrency(limit.maxAllowedBid)} | Reserve:{' '}
+                          {formatCurrency(limit.reserveNeeded)})
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  <span className="captain-team" style={{ color: team.color }}>
-                    {team.name}
-                  </span>
+                  {limit.isFull ? (
+                    <div className="squad-full-notice">
+                      🔒 SQUAD FULL ({maxSquadSize}/{maxSquadSize} Players Acquired)
+                    </div>
+                  ) : (
+                    /* Quick Bid Increment Buttons for this Captain */
+                    <div className="captain-quick-bids">
+                      {QUICK_INCREMENTS.map((inc) => {
+                        const nextTotal = currentBid + inc.lakhs
+                        const affordable = isBiddingActive && nextTotal <= limit.maxAllowedBid
 
-                  <div className="captain-purse-tag">
-                    Purse: <strong>{formatCurrency(team.remainingBudget)}</strong>
-                    {!limit.isFull && limit.reserveNeeded > 0 && (
-                      <span className="reserve-subtag">
-                        (Max Bid: {formatCurrency(limit.maxAllowedBid)} | Reserve:{' '}
-                        {formatCurrency(limit.reserveNeeded)})
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {limit.isFull ? (
-                  <div className="squad-full-notice">
-                    🔒 SQUAD FULL ({maxSquadSize}/{maxSquadSize} Players Acquired)
-                  </div>
-                ) : (
-                  /* Quick Bid Increment Buttons for this Captain */
-                  <div className="captain-quick-bids">
-                    {QUICK_INCREMENTS.map((inc) => {
-                      const nextTotal = currentBid + inc.lakhs
-                      const affordable = nextTotal <= limit.maxAllowedBid
-
-                      let tooltip = `Raise to ${formatCurrency(nextTotal)}`
-                      if (!affordable) {
-                        if (nextTotal > team.remainingBudget) {
-                          tooltip = 'Purse insufficient'
-                        } else {
-                          tooltip = `Must reserve ${formatCurrency(limit.reserveNeeded)} for remaining players`
+                        let tooltip = isBiddingActive
+                          ? `Raise to ${formatCurrency(nextTotal)}`
+                          : 'Draw a player to place bids'
+                        if (isBiddingActive && !affordable) {
+                          if (nextTotal > team.remainingBudget) {
+                            tooltip = 'Purse insufficient'
+                          } else {
+                            tooltip = `Must reserve ${formatCurrency(limit.reserveNeeded)} for remaining players`
+                          }
                         }
-                      }
 
-                      return (
-                        <button
-                          key={inc.label}
-                          type="button"
-                          disabled={!affordable}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleIncrementBid(team.id, inc.lakhs)
-                          }}
-                          className={`btn-inc ${affordable ? '' : 'btn-disabled'}`}
-                          title={tooltip}
-                        >
-                          {inc.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
+                        return (
+                          <button
+                            key={inc.label}
+                            type="button"
+                            disabled={!affordable}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleIncrementBid(team.id, inc.lakhs)
+                            }}
+                            className={`btn-inc ${affordable ? '' : 'btn-disabled'}`}
+                            title={tooltip}
+                          >
+                            {inc.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* Custom Bid Section */}
@@ -189,8 +202,9 @@ export default function BiddingControls({
           <div className="select-team-group">
             <label>Selected Captain:</label>
             <select
-              value={selectedTeamId}
+              value={effectiveSelectedTeamId}
               onChange={(e) => setSelectedTeamId(e.target.value)}
+              disabled={!isBiddingActive || teams.length === 0}
               className="input-field select-captain"
             >
               {teams.map((t) => {
@@ -214,9 +228,14 @@ export default function BiddingControls({
                 placeholder="e.g. 3.50"
                 value={customBidCr}
                 onChange={(e) => setCustomBidCr(e.target.value)}
+                disabled={!isBiddingActive || teams.length === 0}
                 className="input-field"
               />
-              <button type="submit" className="btn btn-secondary">
+              <button
+                type="submit"
+                disabled={!isBiddingActive || teams.length === 0}
+                className={`btn btn-secondary ${!isBiddingActive || teams.length === 0 ? 'btn-disabled' : ''}`}
+              >
                 Place Custom Bid
               </button>
             </div>
@@ -229,20 +248,29 @@ export default function BiddingControls({
         <button
           type="button"
           onClick={handleSoldClick}
-          disabled={!leadingTeamId}
-          className={`btn btn-lg ${leadingTeamId ? 'btn-success btn-sold' : 'btn-disabled'}`}
-          title={leadingTeamId ? 'Sold to highest bidding captain!' : 'Awaiting at least one bid'}
+          disabled={!isBiddingActive || !leadingTeamId}
+          className={`btn btn-lg ${isBiddingActive && leadingTeamId ? 'btn-success btn-sold' : 'btn-disabled'}`}
+          title={
+            !isBiddingActive
+              ? 'Draw a player first'
+              : leadingTeamId
+                ? 'Sold to highest bidding captain!'
+                : 'Awaiting at least one bid'
+          }
         >
           <GavelIcon className="icon-md" />
           <span>🔨 SOLD ({formatCurrency(currentBid)})</span>
         </button>
 
-        {!leadingTeamId && (
+        {(!isBiddingActive || !leadingTeamId) && (
           <button
             type="button"
             onClick={handleUnsoldClick}
-            className="btn btn-lg btn-danger btn-unsold"
-            title="No team interested, mark player as unsold"
+            disabled={!isBiddingActive}
+            className={`btn btn-lg ${isBiddingActive ? 'btn-danger btn-unsold' : 'btn-disabled'}`}
+            title={
+              isBiddingActive ? 'No team interested, mark player as unsold' : 'Draw a player first'
+            }
           >
             <CloseIcon className="icon-md" />
             <span>❌ UNSOLD</span>

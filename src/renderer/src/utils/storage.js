@@ -5,7 +5,8 @@ export const STORAGE_KEYS = {
   ACTIVE_PLAYER_ID: 'ipl_auction_active_player_v1',
   CURRENT_BID: 'ipl_auction_current_bid_v1',
   LEADING_TEAM_ID: 'ipl_auction_leading_team_v1',
-  BID_LOGS: 'ipl_auction_bid_logs_v1'
+  BID_LOGS: 'ipl_auction_bid_logs_v1',
+  AUCTION_PHASE: 'ipl_auction_phase_v1'
 }
 
 // Tournament Squad Limits & Reserve Rules
@@ -31,6 +32,16 @@ export function crToLakhs(cr) {
 // Convert Lakhs to Crores helper
 export function lakhsToCr(lakhs) {
   return Number((Number(lakhs || 0) / 100).toFixed(2))
+}
+
+// Compute reduced base price for unsold re-auction (rounded to nearest 5 Lakhs, min 5 Lakhs unless already lower)
+export function computeReducedBasePrice(basePrice, discountPercent) {
+  const price = Number(basePrice) || DEFAULT_MIN_BASE_PRICE
+  const pct = Math.min(95, Math.max(0, Number(discountPercent) || 0))
+  const rawReduced = (price * (100 - pct)) / 100
+  const floor = price < 5 ? 1 : 5
+  const rounded = Math.round(rawReduced / 5) * 5
+  return Math.max(floor, rounded || floor)
 }
 
 // Initial Sample Data (can be loaded or reset by user)
