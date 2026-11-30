@@ -32,6 +32,8 @@ export default function App() {
     placeBid,
     markSold,
     markUnsold,
+    getTeamBidLimit,
+    maxSquadSize,
     resetAuction,
     loadSampleData,
     clearAllData
@@ -67,6 +69,8 @@ export default function App() {
             bidLogs={bidLogs}
             remainingPlayers={remainingPlayers}
             unsoldPlayers={unsoldPlayers}
+            getTeamBidLimit={getTeamBidLimit}
+            maxSquadSize={maxSquadSize}
             onPickRandom={pickRandomPlayer}
             onSelectPlayer={selectPlayer}
             onPlaceBid={placeBid}
@@ -90,13 +94,16 @@ export default function App() {
           <TeamManager
             teams={teams}
             players={players}
+            maxSquadSize={maxSquadSize}
             onAddTeam={addTeam}
             onUpdateTeam={updateTeam}
             onDeleteTeam={deleteTeam}
           />
         )}
 
-        {activeTab === 'squads' && <SquadSummary teams={teams} players={players} />}
+        {activeTab === 'squads' && (
+          <SquadSummary teams={teams} players={players} maxSquadSize={maxSquadSize} />
+        )}
       </main>
     </div>
   )

@@ -13,7 +13,14 @@ const COLOR_PRESETS = [
   '#ec4899' // RR Pink
 ]
 
-export default function TeamManager({ teams, onAddTeam, onUpdateTeam, onDeleteTeam, players }) {
+export default function TeamManager({
+  teams,
+  onAddTeam,
+  onUpdateTeam,
+  onDeleteTeam,
+  players,
+  maxSquadSize = 7
+}) {
   const [formData, setFormData] = useState({
     name: '',
     captain: '',
@@ -250,7 +257,21 @@ export default function TeamManager({ teams, onAddTeam, onUpdateTeam, onDeleteTe
 
               <div className="team-squad-count">
                 <UsersIcon className="icon-xs" />
-                <span>Squad: {teamPlayers.length} players acquired</span>
+                <span>
+                  Squad:{' '}
+                  <strong>
+                    {teamPlayers.length}/{maxSquadSize}
+                  </strong>{' '}
+                  players
+                  {teamPlayers.length >= maxSquadSize ? (
+                    <span className="badge-squad-complete"> (Squad Full)</span>
+                  ) : (
+                    <span className="badge-squad-needed">
+                      {' '}
+                      ({maxSquadSize - teamPlayers.length} needed)
+                    </span>
+                  )}
+                </span>
               </div>
             </div>
           )

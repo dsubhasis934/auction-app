@@ -8,6 +8,10 @@ export const STORAGE_KEYS = {
   BID_LOGS: 'ipl_auction_bid_logs_v1'
 }
 
+// Tournament Squad Limits & Reserve Rules
+export const MAX_SQUAD_SIZE = 7
+export const DEFAULT_MIN_BASE_PRICE = 20 // 20 Lakhs reserve per remaining slot
+
 // Format Lakhs to IPL Currency Display (e.g., 20 L, 2.50 Cr)
 export function formatCurrency(lakhs) {
   if (lakhs === null || lakhs === undefined || isNaN(Number(lakhs))) return '₹0 L'

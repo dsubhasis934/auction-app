@@ -1,7 +1,7 @@
 import { formatCurrency } from '../utils/storage'
 import { TrophyIcon, UsersIcon } from './Icons'
 
-export default function SquadSummary({ teams, players }) {
+export default function SquadSummary({ teams, players, maxSquadSize = 7 }) {
   const soldPlayers = players.filter((p) => p.status === 'sold')
   const totalSpentLakhs = soldPlayers.reduce((sum, p) => sum + (p.soldPrice || 0), 0)
   const averagePrice = soldPlayers.length > 0 ? totalSpentLakhs / soldPlayers.length : 0
@@ -87,7 +87,8 @@ export default function SquadSummary({ teams, players }) {
               <div className="role-distribution-bar">
                 <span className="squad-size-pill">
                   <UsersIcon className="icon-xs" />
-                  {squad.length} Players
+                  Squad: {squad.length}/{maxSquadSize}{' '}
+                  {squad.length >= maxSquadSize ? '(Complete)' : ''}
                 </span>
                 {Object.entries(roleCounts).map(([role, count]) => (
                   <span key={role} className="role-count-badge">

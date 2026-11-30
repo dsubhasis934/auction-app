@@ -17,8 +17,8 @@ export default function Navbar({
           <GavelIcon className="brand-icon" />
         </div>
         <div className="brand-text">
-          <h1>IPL MEGA AUCTION</h1>
-          <span className="brand-sub">PREMIER LEAGUE LIVE DESK</span>
+          <h1>MEGA AUCTION</h1>
+          <span className="brand-sub">LIVE AUCTION DESK</span>
         </div>
       </div>
 

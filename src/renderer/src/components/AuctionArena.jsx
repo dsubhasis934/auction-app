@@ -14,6 +14,8 @@ export default function AuctionArena({
   bidLogs,
   remainingPlayers,
   unsoldPlayers,
+  getTeamBidLimit,
+  maxSquadSize,
   onPickRandom,
   onSelectPlayer,
   onPlaceBid,
@@ -98,6 +100,8 @@ export default function AuctionArena({
         activePlayer={activePlayer}
         currentBid={currentBid}
         leadingTeamId={leadingTeamId}
+        getTeamBidLimit={getTeamBidLimit}
+        maxSquadSize={maxSquadSize}
         onPlaceBid={onPlaceBid}
         onMarkSold={onMarkSold}
         onMarkUnsold={onMarkUnsold}

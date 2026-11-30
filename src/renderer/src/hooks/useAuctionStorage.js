@@ -3,6 +3,9 @@ import {
   STORAGE_KEYS,
   SAMPLE_TEAMS,
   SAMPLE_PLAYERS,
+  MAX_SQUAD_SIZE,
+  DEFAULT_MIN_BASE_PRICE,
+  formatCurrency,
   loadFromStorage,
   saveToStorage,
   clearAuctionStorage
@@ -164,6 +167,47 @@ export function useAuctionStorage() {
     setTeams((prev) => prev.filter((t) => t.id !== teamId))
   }, [])
 
+  // Calculate max allowed bid for a team enforcing MAX_SQUAD_SIZE and reserve rule
+  const getTeamBidLimit = useCallback(
+    (teamId) => {
+      const team = teams.find((t) => t.id === teamId)
+      if (!team)
+        return { isFull: false, squadCount: 0, maxAllowedBid: 0, reserveNeeded: 0, slotsNeeded: 0 }
+
+      const squad = players.filter((p) => p.soldToTeamId === team.id)
+      const squadCount = squad.length
+      const isFull = squadCount >= MAX_SQUAD_SIZE
+      const slotsNeeded = Math.max(0, MAX_SQUAD_SIZE - squadCount)
+
+      if (isFull) {
+        return { isFull: true, squadCount, maxAllowedBid: 0, reserveNeeded: 0, slotsNeeded: 0 }
+      }
+
+      // Min base price among upcoming players
+      const upcomingBasePrices = players
+        .filter((p) => p.status === 'upcoming')
+        .map((p) => Number(p.basePrice) || DEFAULT_MIN_BASE_PRICE)
+      const minBase =
+        upcomingBasePrices.length > 0 ? Math.min(...upcomingBasePrices) : DEFAULT_MIN_BASE_PRICE
+
+      // Slots remaining AFTER purchasing current player
+      const futureSlots = Math.max(0, slotsNeeded - 1)
+      const reserveNeeded = futureSlots * minBase
+      const maxAllowedBid = Math.max(0, team.remainingBudget - reserveNeeded)
+
+      return {
+        isFull: false,
+        squadCount,
+        maxAllowedBid,
+        reserveNeeded,
+        slotsNeeded,
+        futureSlots,
+        minBase
+      }
+    },
+    [teams, players]
+  )
+
   // Place Bid by a Team / Captain
   const placeBid = useCallback(
     (teamId, incrementOrAmount, isCustom = false) => {
@@ -171,16 +215,30 @@ export function useAuctionStorage() {
       if (!team) return { success: false, message: 'Team not found' }
       if (!activePlayer) return { success: false, message: 'No active player for bidding' }
 
+      const limit = getTeamBidLimit(team.id)
+      if (limit.isFull) {
+        return {
+          success: false,
+          message: `Captain ${team.captain} (${team.name}) already has maximum ${MAX_SQUAD_SIZE} players! Squad is full.`
+        }
+      }
+
       const nextBid = isCustom ? Number(incrementOrAmount) : currentBid + Number(incrementOrAmount)
 
       if (nextBid <= currentBid && leadingTeamId !== null) {
         return { success: false, message: 'Bid must be higher than the current bid' }
       }
 
-      if (nextBid > team.remainingBudget) {
+      if (nextBid > limit.maxAllowedBid) {
+        if (nextBid > team.remainingBudget) {
+          return {
+            success: false,
+            message: `${team.captain} (${team.name}) cannot bid! Remaining purse is insufficient.`
+          }
+        }
         return {
           success: false,
-          message: `${team.captain} (${team.name}) cannot bid! Remaining purse is insufficient.`
+          message: `Captain ${team.captain} can bid at most ${formatCurrency(limit.maxAllowedBid)}! Must reserve ${formatCurrency(limit.reserveNeeded)} for ${limit.futureSlots} remaining player(s) at base price.`
         }
       }
 
@@ -201,7 +259,7 @@ export function useAuctionStorage() {
 
       return { success: true, newBid: nextBid }
     },
-    [teams, activePlayer, currentBid, leadingTeamId]
+    [teams, activePlayer, currentBid, leadingTeamId, getTeamBidLimit]
   )
 
   // Mark Active Player as SOLD
@@ -211,6 +269,14 @@ export function useAuctionStorage() {
 
     const winner = teams.find((t) => t.id === leadingTeamId)
     if (!winner) return { success: false, message: 'Leading team not found' }
+
+    const winnerLimit = getTeamBidLimit(winner.id)
+    if (winnerLimit.isFull) {
+      return {
+        success: false,
+        message: `Winner team ${winner.name} already has maximum ${MAX_SQUAD_SIZE} players!`
+      }
+    }
 
     if (currentBid > winner.remainingBudget) {
       return { success: false, message: 'Winner remaining budget is insufficient' }
@@ -261,7 +327,7 @@ export function useAuctionStorage() {
       success: true,
       message: `SOLD! ${soldPlayerName} bought by ${winnerName} (${captainName}) for ${soldAmount} Lakhs!`
     }
-  }, [activePlayer, leadingTeamId, currentBid, teams, players])
+  }, [activePlayer, leadingTeamId, currentBid, teams, players, getTeamBidLimit])
 
   // Mark Active Player as UNSOLD
   const markUnsold = useCallback(() => {
@@ -367,6 +433,8 @@ export function useAuctionStorage() {
     placeBid,
     markSold,
     markUnsold,
+    getTeamBidLimit,
+    maxSquadSize: MAX_SQUAD_SIZE,
     resetAuction,
     loadSampleData,
     clearAllData
