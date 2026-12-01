@@ -4,7 +4,7 @@ import BiddingControls from './BiddingControls'
 import { ShuffleIcon, GavelIcon, CloseIcon } from './Icons'
 import { formatCurrency, computeReducedBasePrice } from '../utils/storage'
 
-const DISCOUNT_PRESETS = [25, 50, 75]
+const DISCOUNT_PRESETS = [25, 50, 75, 85, 90]
 
 export default function AuctionArena({
   teams,

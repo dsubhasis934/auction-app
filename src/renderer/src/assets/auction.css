@@ -1527,6 +1527,11 @@ body {
   border-color: var(--primary-gold);
 }
 
+.btn-inc-base {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: var(--accent-blue);
+}
+
 /* Custom Bid */
 .custom-bid-bar {
   background-color: var(--bg-surface);

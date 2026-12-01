@@ -156,12 +156,17 @@ export default function BiddingControls({
                   ) : (
                     /* Quick Bid Increment Buttons for this Captain */
                     <div className="captain-quick-bids">
-                      {QUICK_INCREMENTS.map((inc) => {
+                      {(isBiddingActive && !leadingTeamId
+                        ? [{ label: 'Base', lakhs: 0 }, ...QUICK_INCREMENTS]
+                        : QUICK_INCREMENTS
+                      ).map((inc) => {
                         const nextTotal = currentBid + inc.lakhs
                         const affordable = isBiddingActive && nextTotal <= limit.maxAllowedBid
 
                         let tooltip = isBiddingActive
-                          ? `Raise to ${formatCurrency(nextTotal)}`
+                          ? inc.lakhs === 0
+                            ? `Bid at base price (${formatCurrency(currentBid)})`
+                            : `Raise to ${formatCurrency(nextTotal)}`
                           : 'Draw a player to place bids'
                         if (isBiddingActive && !affordable) {
                           if (nextTotal > team.remainingBudget) {
@@ -180,7 +185,7 @@ export default function BiddingControls({
                               e.stopPropagation()
                               handleIncrementBid(team.id, inc.lakhs)
                             }}
-                            className={`btn-inc ${affordable ? '' : 'btn-disabled'}`}
+                            className={`btn-inc ${inc.lakhs === 0 ? 'btn-inc-base' : ''} ${affordable ? '' : 'btn-disabled'}`}
                             title={tooltip}
                           >
                             {inc.label}
