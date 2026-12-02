@@ -40,7 +40,8 @@ export default function App() {
     resetAuction,
     loadSampleData,
     clearAllPlayers,
-    clearAllTeams
+    clearAllTeams,
+    importAuctionData
   } = useAuctionStorage()
 
   const handleSelectForAuction = (playerId) => {
@@ -53,6 +54,10 @@ export default function App() {
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        players={players}
+        teams={teams}
+        bidLogs={bidLogs}
+        auctionPhase={auctionPhase}
         playerCount={players.length}
         teamCount={teams.length}
         soldCount={soldPlayers.length}
@@ -60,6 +65,7 @@ export default function App() {
         onLoadSampleData={loadSampleData}
         onClearAllPlayers={clearAllPlayers}
         onClearAllTeams={clearAllTeams}
+        onImportAuctionData={importAuctionData}
       />
 
       <main className="main-content">

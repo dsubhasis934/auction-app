@@ -1,18 +1,32 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { GavelIcon, UsersIcon, TrophyIcon, RefreshIcon, CloseIcon } from './Icons'
+import {
+  buildAuctionExportPayload,
+  downloadAuctionBackup,
+  parseAndValidateAuctionBackup
+} from '../utils/backupIO'
 
 export default function Navbar({
   activeTab,
   setActiveTab,
+  players = [],
+  teams = [],
+  bidLogs = [],
+  auctionPhase = 'normal',
   playerCount,
   teamCount,
   soldCount,
   onResetAuction,
   onLoadSampleData,
   onClearAllPlayers,
-  onClearAllTeams
+  onClearAllTeams,
+  onImportAuctionData
 }) {
   const [confirmAction, setConfirmAction] = useState(null)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [includeProgress, setIncludeProgress] = useState(false)
+  const [importPreview, setImportPreview] = useState(null)
+  const importInputRef = useRef(null)
 
   const handleConfirmDelete = () => {
     if (confirmAction === 'players') {
@@ -21,6 +35,41 @@ export default function Navbar({
       onClearAllTeams()
     }
     setConfirmAction(null)
+  }
+
+  const handleExportDownload = () => {
+    const payload = buildAuctionExportPayload({
+      players,
+      teams,
+      bidLogs,
+      auctionPhase,
+      includeProgress
+    })
+    downloadAuctionBackup(payload)
+    setShowExportModal(false)
+  }
+
+  const handleImportFileChange = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const result = parseAndValidateAuctionBackup(String(event.target?.result || ''))
+      if (!result.valid) {
+        setImportPreview({ fileName: file.name, error: result.error, data: null })
+      } else {
+        setImportPreview({ fileName: file.name, error: '', data: result.data })
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  const handleConfirmImport = () => {
+    if (!importPreview?.data) return
+    onImportAuctionData(importPreview.data)
+    setImportPreview(null)
   }
 
   return (
@@ -73,6 +122,31 @@ export default function Navbar({
         </nav>
 
         <div className="nav-system-actions">
+          <button
+            type="button"
+            onClick={() => setShowExportModal(true)}
+            className="btn-toolbar btn-toolbar-blue"
+            title="Export all players (with images, role, base bid) and teams (with purse) as JSON"
+          >
+            <span>Export Setup</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="btn-toolbar btn-toolbar-blue"
+            title="Import a previously exported Mega Auction JSON setup"
+          >
+            <span>Import Setup</span>
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportFileChange}
+            style={{ display: 'none' }}
+          />
+
           <button
             type="button"
             onClick={() => {
@@ -128,6 +202,7 @@ export default function Navbar({
         </div>
       </header>
 
+      {/* Clear Players / Teams Confirmation Modal */}
       {confirmAction && (
         <div className="modal-backdrop">
           <div className="modal-box card confirm-modal-box">
@@ -154,6 +229,99 @@ export default function Navbar({
                 className="btn btn-secondary"
               >
                 Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Export Setup Modal */}
+      {showExportModal && (
+        <div className="modal-backdrop">
+          <div className="modal-box card confirm-modal-box">
+            <div className="modal-header">
+              <h3>Export Players &amp; Teams</h3>
+              <button type="button" onClick={() => setShowExportModal(false)} className="btn-icon">
+                <CloseIcon className="icon-sm" />
+              </button>
+            </div>
+
+            <p className="confirm-modal-text">
+              Export <strong>{playerCount} player(s)</strong> (including uploaded photos, roles, and
+              base bids) and <strong>{teamCount} team(s)</strong> (names, captains, colors, and
+              purses) into a single shareable <code>.json</code> file.
+            </p>
+
+            <label className="export-checkbox-row">
+              <input
+                type="checkbox"
+                checked={includeProgress}
+                onChange={(e) => setIncludeProgress(e.target.checked)}
+              />
+              <span>
+                Include current auction progress (sold/unsold status &amp; spent purse). Leave
+                unchecked for a fresh tournament setup.
+              </span>
+            </label>
+
+            <div className="form-actions-full">
+              <button
+                type="button"
+                disabled={playerCount === 0 && teamCount === 0}
+                onClick={handleExportDownload}
+                className={`btn btn-primary ${playerCount === 0 && teamCount === 0 ? 'btn-disabled' : ''}`}
+              >
+                Download JSON File
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="btn btn-secondary"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Setup Confirmation / Error Modal */}
+      {importPreview && (
+        <div className="modal-backdrop">
+          <div className="modal-box card confirm-modal-box">
+            <div className="modal-header">
+              <h3>{importPreview.error ? 'Import Failed' : 'Import Players & Teams?'}</h3>
+              <button type="button" onClick={() => setImportPreview(null)} className="btn-icon">
+                <CloseIcon className="icon-sm" />
+              </button>
+            </div>
+
+            {importPreview.error ? (
+              <div className="alert-error">{importPreview.error}</div>
+            ) : (
+              <p className="confirm-modal-text">
+                Found <strong>{importPreview.data.players.length} player(s)</strong> and{' '}
+                <strong>{importPreview.data.teams.length} team(s)</strong> in{' '}
+                <strong>&quot;{importPreview.fileName}&quot;</strong> (mode:{' '}
+                <strong>
+                  {importPreview.data.mode === 'full' ? 'Full Backup' : 'Fresh Setup'}
+                </strong>
+                ). Loading this file will replace your current players and teams.
+              </p>
+            )}
+
+            <div className="form-actions-full">
+              {!importPreview.error && (
+                <button type="button" onClick={handleConfirmImport} className="btn btn-primary">
+                  Yes, Import Data
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="btn btn-secondary"
+              >
+                {importPreview.error ? 'Close' : 'Cancel'}
               </button>
             </div>
           </div>

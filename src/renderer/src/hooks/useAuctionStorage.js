@@ -516,6 +516,17 @@ export function useAuctionStorage() {
     setBidLogs([])
   }, [])
 
+  // Import exported players & teams setup/backup
+  const importAuctionData = useCallback((data) => {
+    setPlayers(data.players)
+    setTeams(data.teams)
+    setAuctionPhase(data.auctionPhase || 'normal')
+    setBidLogs(data.bidLogs || [])
+    setActivePlayerId(null)
+    setCurrentBid(0)
+    setLeadingTeamId(null)
+  }, [])
+
   return {
     players,
     teams,
@@ -548,6 +559,7 @@ export function useAuctionStorage() {
     loadSampleData,
     clearAllPlayers,
     clearAllTeams,
-    clearAllData
+    clearAllData,
+    importAuctionData
   }
 }

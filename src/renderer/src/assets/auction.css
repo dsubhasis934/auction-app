@@ -210,6 +210,16 @@ body {
   border-color: var(--primary-gold);
 }
 
+.btn-toolbar-blue {
+  color: var(--accent-blue);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.btn-toolbar-blue:hover {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: var(--accent-blue);
+}
+
 .btn-toolbar-danger:hover {
   color: #f87171;
   border-color: #ef4444;
@@ -2104,6 +2114,25 @@ body {
   color: var(--text-muted);
   line-height: 1.5;
   margin-bottom: 1.25rem;
+}
+
+.export-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin-bottom: 1rem;
+  cursor: pointer;
+}
+
+.export-checkbox-row input {
+  margin-top: 0.2rem;
+  accent-color: var(--primary-gold);
 }
 
 /* Responsive tweaks */
