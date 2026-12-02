@@ -339,6 +339,7 @@ export default function AuctionArena({
                       step="5"
                       value={discountPercent}
                       onChange={(e) => setDiscountPercent(e.target.value)}
+                      onWheel={(e) => e.currentTarget.blur()}
                       className="input-field input-sm"
                     />
                     <span>% off</span>

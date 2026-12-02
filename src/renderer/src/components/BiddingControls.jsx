@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatCurrency, crToLakhs } from '../utils/storage'
+import { formatCurrency } from '../utils/storage'
 import { GavelIcon, CloseIcon } from './Icons'
 
 const QUICK_INCREMENTS = [
@@ -23,7 +23,7 @@ export default function BiddingControls({
   onMarkUnsold
 }) {
   const [selectedTeamId, setSelectedTeamId] = useState(teams[0]?.id || '')
-  const [customBidCr, setCustomBidCr] = useState('')
+  const [customBidLakhs, setCustomBidLakhs] = useState('')
   const [actionError, setActionError] = useState('')
 
   const isBiddingActive = Boolean(!isDrawing && activePlayer && activePlayer.status !== 'sold')
@@ -43,16 +43,24 @@ export default function BiddingControls({
     e.preventDefault()
     if (!isBiddingActive || !selectedTeam) return
     setActionError('')
-    const customLakhs = crToLakhs(customBidCr)
-    if (customLakhs <= currentBid) {
-      setActionError(`Custom bid must be greater than current bid (${formatCurrency(currentBid)})`)
+    const customLakhs = Number(customBidLakhs)
+    if (!Number.isFinite(customLakhs) || customLakhs <= 0) {
+      setActionError('Please enter a valid custom bid amount in Lakhs')
+      return
+    }
+    if (customLakhs < currentBid || (customLakhs === currentBid && leadingTeamId !== null)) {
+      setActionError(
+        leadingTeamId !== null
+          ? `Custom bid must be greater than current bid (${formatCurrency(currentBid)})`
+          : `Custom bid must be at least base price (${formatCurrency(currentBid)})`
+      )
       return
     }
     const res = onPlaceBid(selectedTeam.id, customLakhs, true)
     if (!res.success) {
       setActionError(res.message)
     } else {
-      setCustomBidCr('')
+      setCustomBidLakhs('')
     }
   }
 
@@ -108,11 +116,11 @@ export default function BiddingControls({
               const limit = getTeamBidLimit
                 ? getTeamBidLimit(team.id)
                 : {
-                    squadCount: 0,
-                    isFull: false,
-                    maxAllowedBid: team.remainingBudget,
-                    reserveNeeded: 0
-                  }
+                  squadCount: 0,
+                  isFull: false,
+                  maxAllowedBid: team.remainingBudget,
+                  reserveNeeded: 0
+                }
 
               return (
                 <div
@@ -225,14 +233,16 @@ export default function BiddingControls({
           </div>
 
           <div className="custom-input-group">
-            <label>Custom Bid (₹ Cr):</label>
+            <label>Custom Bid (₹ Lakhs):</label>
             <div className="input-with-button">
               <input
                 type="number"
-                step="0.05"
-                placeholder="e.g. 3.50"
-                value={customBidCr}
-                onChange={(e) => setCustomBidCr(e.target.value)}
+                min="1"
+                step="1"
+                placeholder="e.g. 50 or 350"
+                value={customBidLakhs}
+                onChange={(e) => setCustomBidLakhs(e.target.value)}
+                onWheel={(e) => e.currentTarget.blur()}
                 disabled={!isBiddingActive || teams.length === 0}
                 className="input-field"
               />

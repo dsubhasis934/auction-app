@@ -529,6 +529,7 @@ export default function PlayerManager({
                       basePrice: e.target.value
                     }))
                   }
+                  onWheel={(e) => e.currentTarget.blur()}
                   className="input-field"
                   required
                 />

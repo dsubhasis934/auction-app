@@ -155,6 +155,7 @@ export default function TeamManager({
               step="0.5"
               value={formData.budgetCr}
               onChange={handleInputChange}
+              onWheel={(e) => e.currentTarget.blur()}
               className="input-field"
               required
             />

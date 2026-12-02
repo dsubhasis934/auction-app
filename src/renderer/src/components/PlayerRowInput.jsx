@@ -73,6 +73,7 @@ export default function PlayerRowInput({
             placeholder="e.g. 50 or 200"
             value={row.basePrice}
             onChange={(e) => onChange(index, 'basePrice', e.target.value)}
+            onWheel={(e) => e.currentTarget.blur()}
             className="input-field"
             required
           />
