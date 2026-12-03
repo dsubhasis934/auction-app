@@ -400,9 +400,11 @@ export default function PlayerManager({
                   ) : (
                     <div className="avatar-placeholder-large">🏏</div>
                   )}
-                  <span className={`status-badge badge-${player.status}`}>
-                    {player.status.toUpperCase()}
-                  </span>
+                  {player.status !== 'upcoming' && (
+                    <span className={`status-badge badge-${player.status}`}>
+                      {player.status.toUpperCase()}
+                    </span>
+                  )}
                 </div>
 
                 <div className="player-details">

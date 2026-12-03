@@ -100,8 +100,7 @@ export function useAuctionStorage() {
 
   // Pick Random Player from upcoming pool (or unsold re-auction pool when active)
   const pickRandomPlayer = useCallback(() => {
-    const upcomingPool = players.filter((p) => p.status === 'upcoming')
-    let pool = upcomingPool
+    let pool = players.filter((p) => p.status === 'upcoming')
 
     if (pool.length === 0 && auctionPhase === 'reauction') {
       pool = players.filter((p) => p.status === 'unsold' && p.reauctionPending)

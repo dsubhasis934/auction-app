@@ -95,9 +95,6 @@ export default function PlayerSpotlight({
           ) : (
             <div className="spotlight-avatar-fallback">🏏</div>
           )}
-          <span className={`status-badge badge-${player.status} spotlight-status`}>
-            {player.status.toUpperCase()}
-          </span>
         </div>
 
         {/* Player Profile Details */}
